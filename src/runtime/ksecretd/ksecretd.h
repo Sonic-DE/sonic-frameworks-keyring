@@ -64,6 +64,14 @@ public:
     // Close and lock the wallet
     int close(int handle);
 
+    enum class LoginPasswordResult {
+        Changed,
+        OwnPassword, // the login password never opened the wallet
+        NotChanged,
+    };
+    // Gives the wallet that the login password opened the new login password
+    LoginPasswordResult loginPasswordChanged(const QByteArray& password);
+
 public Q_SLOTS:
     // Physically deletes the wallet from disk.
     int deleteWallet(const QString &wallet);
@@ -182,6 +190,10 @@ private:
     std::unique_ptr<KWalletFreedesktopService> _fdoService;
 
     bool _useGpg;
+
+    // The wallet opened by the login password; 0 when none is
+    int _loginHandle = 0;
+    bool _loginPasswordRefused = false;
 };
 
 #endif

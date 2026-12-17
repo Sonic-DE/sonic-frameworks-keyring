@@ -69,4 +69,23 @@ ecm_add_test(
         ${Qca_LIBRARY}
 )
 
+find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
+find_package(Qt6Network ${REQUIRED_QT_VERSION} CONFIG REQUIRED)
+
+ecm_add_test(
+    loginpasswordtest.cpp
+    TEST_NAME loginpasswordtest
+    LINK_LIBRARIES
+        KF6Wallet
+        KF6WalletBackend
+        Qt6::Network
+        Qt6::Test
+        Sonic::Ipc
+)
+target_compile_definitions(loginpasswordtest PRIVATE
+    DBUS_RUN_SESSION="${DBUS_RUN_SESSION}"
+    KSECRETD="$<TARGET_FILE:ksecretd>"
+)
+add_dependencies(loginpasswordtest ksecretd)
+
 kconfig_target_kcfg_file(fdo_secrets_test FILE ${CMAKE_SOURCE_DIR}/src/kwalletsettings.kcfg CLASS_NAME KWalletSettings MUTATORS)

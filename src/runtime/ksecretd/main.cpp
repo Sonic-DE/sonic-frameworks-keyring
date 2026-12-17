@@ -22,6 +22,7 @@
 #include <stdio.h>
 
 #include "../kwalletbackend/kwalletbackend.h" //For the hash size
+#include "keyringipcserver.h"
 #include "ksecretd.h"
 #include "ksecretd_version.h"
 #include "kwalletbackend.h"
@@ -340,6 +341,8 @@ int main(int argc, char **argv)
         }
         free(hash);
     }
+
+    const KeyringIpcServer ipcServer(&secretd);
 
     return app.exec();
 }

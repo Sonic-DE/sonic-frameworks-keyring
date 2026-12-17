@@ -49,6 +49,7 @@ ecm_setup_version(${KF_VERSION} VARIABLE_PREFIX KSECRETD
 target_sources(ksecretd PRIVATE
    main.cpp
    ksecretd.cpp
+   keyringipcserver.cpp
    kwalletwizard.cpp
    ktimeout.cpp
    kwalletfreedesktopservice.cpp
@@ -126,6 +127,7 @@ target_link_libraries(ksecretd
     KF6::WindowSystem
     KF6::Notifications
     KF6::Crash
+    Sonic::Ipc
     Sonic::Logging
     ${Qca_LIBRARY})
 if (Gpgmepp_FOUND)
@@ -162,6 +164,7 @@ else()
 endif()
 
 ########### install files ###############
+install( FILES KeyringIpc.h DESTINATION ${KDE_INSTALL_INCLUDEDIR_KF}/KWallet COMPONENT Devel )
 install( FILES ksecretd.notifyrc DESTINATION  ${KDE_INSTALL_KNOTIFYRCDIR} )
 install( FILES org.kde.ksecretd.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
 install( FILES kwallet.portal DESTINATION ${KDE_INSTALL_DATADIR}/xdg-desktop-portal/portals)

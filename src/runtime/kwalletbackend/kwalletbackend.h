@@ -155,6 +155,10 @@ public:
     // This does not sync the wallet to disk!
     void setPassword(const QByteArray &password);
 
+    // Re-encrypt the open wallet with a new password and write it to disk.
+    // On failure the file and the password stay as they were.
+    int changePassword(const QByteArray& password);
+
     int ref()
     {
         return ++_ref;

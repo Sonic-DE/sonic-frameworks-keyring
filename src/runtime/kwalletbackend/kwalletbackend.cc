@@ -778,6 +778,34 @@ void Backend::setPassword(const QByteArray &password)
     }
 }
 
+int Backend::changePassword(const QByteArray &password)
+{
+    if (!_open) {
+        return -255; // not open yet
+    }
+    if (_cipherType != KWallet::BACKEND_CIPHER_BLOWFISH) {
+        return -42; // no password of its own
+    }
+
+    QByteArray oldPassHash = _passhash;
+    QByteArray oldNewPassHash = _newPassHash;
+    const bool oldUseNewHash = _useNewHash;
+
+    setPassword(password);
+    // setPassword() leaves this zeroed when it can't derive the hash
+    const bool derived = _newPassHash.count('\0') != _newPassHash.size();
+    const int rc = derived ? sync() : -42;
+    if (rc != 0) {
+        _passhash = oldPassHash;
+        _newPassHash = oldNewPassHash;
+        _useNewHash = oldUseNewHash;
+    }
+
+    oldPassHash.fill(0);
+    oldNewPassHash.fill(0);
+    return rc;
+}
+
 #ifdef HAVE_GPGMEPP
 const GpgME::Key &Backend::gpgKey() const
 {

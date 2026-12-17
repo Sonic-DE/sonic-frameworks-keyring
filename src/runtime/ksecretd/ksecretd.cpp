@@ -55,6 +55,9 @@
 
 #include "kwalletcompatadaptor.h"
 
+// The PAM module hashes the login password with this wallet's salt, so it can only open this one
+static const QString pamWallet = QStringLiteral("kdewallet");
+
 static void startManagerForKSecretD()
 {
     if (!QStandardPaths::findExecutable(QStringLiteral("kstart")).isEmpty()) {
@@ -619,6 +622,11 @@ void KSecretD::doTransactionChangePassword(const QString &wallet, qlonglong wId)
                         KMessageBox::errorWId((WId)wId, i18n("Error reopening the wallet. Data may be lost."), i18n("KDE Wallet Service"));
                         reclose = true;
                     }
+                    if (wallet == pamWallet) {
+                        // Whether it matches the login password isn't known any more
+                        _loginHandle = 0;
+                        _loginPasswordRefused = false;
+                    }
                 }
             }
         }
@@ -642,6 +650,9 @@ int KSecretD::internalClose(KWallet::Backend *const w, const int handle, const b
         }
         _syncTimers.removeTimer(handle);
         _wallets.remove(handle);
+        if (handle == _loginHandle) {
+            _loginHandle = 0;
+        }
         w->close(saveBeforeClose);
         _fdoService->lockCollection(wallet);
         delete w;
@@ -1068,6 +1079,8 @@ int KSecretD::pamOpen(const QString &wallet, const QByteArray &passwordHash)
 
     int openrc = b->openPreHashed(passwordHash);
     if (openrc != 0 || !b->isOpen()) {
+        // -8 and -9 are what a wrong password gives
+        _loginPasswordRefused = wallet == pamWallet && (openrc == -8 || openrc == -9);
         delete b;
         return openrc;
     }
@@ -1075,6 +1088,9 @@ int KSecretD::pamOpen(const QString &wallet, const QByteArray &passwordHash)
     // opening the wallet was successful
     int handle = generateHandle();
     _wallets.insert(handle, b);
+    if (wallet == pamWallet) {
+        _loginHandle = handle;
+    }
     _syncTimers.addTimer(handle, _syncTime);
 
     // don't reference the wallet or add a session so it
@@ -1095,6 +1111,28 @@ int KSecretD::pamOpen(const QString &wallet, const QByteArray &passwordHash)
     }
 
     return handle;
+}
+
+KSecretD::LoginPasswordResult KSecretD::loginPasswordChanged(const QByteArray& password)
+{
+    if (_loginPasswordRefused) {
+        sonicDebug() << "The wallet has its own password; leaving it alone";
+        return LoginPasswordResult::OwnPassword;
+    }
+
+    KWallet::Backend* w = _wallets.value(_loginHandle);
+    // While _processing, a dialog may be working on the same wallet
+    if (!w || w->walletName() != pamWallet || _processing || password.isEmpty()) {
+        return LoginPasswordResult::NotChanged;
+    }
+
+    const int rc = w->changePassword(password);
+    if (rc != 0) {
+        sonicWarning() << "Couldn't give the wallet the new login password, error code is" << rc;
+        return LoginPasswordResult::NotChanged;
+    }
+    sonicInfo() << "The wallet now has the new login password";
+    return LoginPasswordResult::Changed;
 }
 
 // vim: tw=220:ts=4

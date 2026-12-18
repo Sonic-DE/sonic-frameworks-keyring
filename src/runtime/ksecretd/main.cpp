@@ -336,6 +336,7 @@ int main(int argc, char **argv)
         int wallet = secretd.pamOpen(KWallet::Backend::localWallet(), passHash);
         if (wallet < 0) {
             sonicWarning() << "Wallet failed to get opened by PAM, error code is" << wallet;
+            QMetaObject::invokeMethod(&secretd, &KSecretD::offerLoginPasswordSwitch, Qt::QueuedConnection);
         } else {
             sonicDebug() << "Wallet opened by PAM";
         }

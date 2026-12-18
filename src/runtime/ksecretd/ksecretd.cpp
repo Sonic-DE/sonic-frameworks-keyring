@@ -46,10 +46,16 @@
 #endif
 
 #include <QApplication>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QIcon>
+#include <QPushButton>
+#include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QTimer>
+
+#include <optional>
+#include <utility>
 
 #include <assert.h>
 
@@ -1081,6 +1087,9 @@ int KSecretD::pamOpen(const QString &wallet, const QByteArray &passwordHash)
     if (openrc != 0 || !b->isOpen()) {
         // -8 and -9 are what a wrong password gives
         _loginPasswordRefused = wallet == pamWallet && (openrc == -8 || openrc == -9);
+        if (_loginPasswordRefused) {
+            _refusedLoginHash = passwordHash;
+        }
         delete b;
         return openrc;
     }
@@ -1111,6 +1120,74 @@ int KSecretD::pamOpen(const QString &wallet, const QByteArray &passwordHash)
     }
 
     return handle;
+}
+
+void KSecretD::offerLoginPasswordSwitch()
+{
+    QByteArray hash = std::exchange(_refusedLoginHash, QByteArray());
+    const auto forget = qScopeGuard([&hash] {
+        hash.fill(0);
+    });
+    if (hash.isEmpty() || !_loginPasswordRefused || _processing) {
+        return;
+    }
+    KConfigGroup cfg(KSharedConfig::openConfig(QStringLiteral("kwalletrc")), QStringLiteral("Wallet"));
+    if (cfg.readEntry("Keep Own Password", false)) {
+        return;
+    }
+
+    std::optional<int> rc; // empty: the user kept the wallet's own password
+    if (const auto open = findWallet(pamWallet); open.first != -1) {
+        // An app already opened it with its own password; re-key that copy, or it would save the old key later
+        rc = open.second->changePasswordPreHashed(hash);
+        if (*rc == 0) {
+            _loginHandle = open.first;
+        }
+    } else {
+        QScopedValueRollback processing(_processing, true);
+        KWallet::Backend backend(pamWallet);
+        KPasswordDialog kpd;
+        kpd.setWindowTitle(i18n("KDE Wallet Service"));
+        kpd.setIcon(QIcon::fromTheme(QStringLiteral("kwalletmanager")));
+        kpd.setPrompt(i18n("<qt>Your wallet '<b>%1</b>' still has an older password, so logging in didn't open it. "
+                           "Enter the wallet's password once to make it open with your login password from now on.</qt>",
+            pamWallet.toHtmlEscaped()));
+        kpd.buttonBox()->button(QDialogButtonBox::Ok)->setText(i18nc("@action:button", "Switch"));
+        kpd.buttonBox()->button(QDialogButtonBox::Cancel)->setText(i18nc("@action:button", "Keep Separate Password"));
+        while (!backend.isOpen()) {
+            setupDialog(&kpd, 0, false);
+            if (kpd.exec() != QDialog::Accepted) {
+                break;
+            }
+            backend.open(kpd.password().toUtf8());
+            if (!backend.isOpen()) {
+                kpd.showErrorMessage(i18n("That isn't the wallet's password. Please try again."));
+                kpd.setPassword(QString());
+            }
+        }
+        if (backend.isOpen()) {
+            rc = backend.changePasswordPreHashed(hash);
+            backend.close(false);
+        }
+    }
+
+    if (!rc) {
+        cfg.writeEntry("Keep Own Password", true);
+        cfg.sync();
+        sonicInfo() << "The wallet keeps a password of its own";
+    } else if (*rc != 0) {
+        sonicWarning() << "Couldn't give the wallet the login password, error code is" << *rc;
+        KMessageBox::error(nullptr,
+            i18n("The wallet couldn't be switched to your login password. It keeps its own password."),
+            i18n("KDE Wallet Service"));
+    } else {
+        sonicInfo() << "The wallet now opens with the login password";
+        _loginPasswordRefused = false;
+        if (!_wallets.contains(_loginHandle)) {
+            pamOpen(pamWallet, hash);
+        }
+    }
+    QTimer::singleShot(0, this, &KSecretD::processTransactions);
 }
 
 KSecretD::LoginPasswordResult KSecretD::loginPasswordChanged(const QByteArray& password)

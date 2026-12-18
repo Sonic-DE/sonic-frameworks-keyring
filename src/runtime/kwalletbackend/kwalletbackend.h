@@ -158,6 +158,8 @@ public:
     // Re-encrypt the open wallet with a new password and write it to disk.
     // On failure the file and the password stay as they were.
     int changePassword(const QByteArray& password);
+    // The same with a PBKDF2-SHA512 hash, as the PAM module makes from the login password.
+    int changePasswordPreHashed(const QByteArray& passwordHash);
 
     int ref()
     {

@@ -806,6 +806,37 @@ int Backend::changePassword(const QByteArray &password)
     return rc;
 }
 
+int Backend::changePasswordPreHashed(const QByteArray &passwordHash)
+{
+    if (!_open) {
+        return -255; // not open yet
+    }
+    if (_cipherType != KWallet::BACKEND_CIPHER_BLOWFISH) {
+        return -42; // no password of its own
+    }
+    if (passwordHash.size() != PBKDF2_SHA512_KEYSIZE) {
+        return -42; // unsupported encryption scheme
+    }
+
+    QByteArray oldPassHash = _passhash;
+    QByteArray oldNewPassHash = _newPassHash;
+    const bool oldUseNewHash = _useNewHash;
+
+    _passhash = passwordHash;
+    _newPassHash = passwordHash;
+    _useNewHash = true;
+    const int rc = sync();
+    if (rc != 0) {
+        _passhash = oldPassHash;
+        _newPassHash = oldNewPassHash;
+        _useNewHash = oldUseNewHash;
+    }
+
+    oldPassHash.fill(0);
+    oldNewPassHash.fill(0);
+    return rc;
+}
+
 #ifdef HAVE_GPGMEPP
 const GpgME::Key &Backend::gpgKey() const
 {

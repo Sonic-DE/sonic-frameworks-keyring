@@ -127,6 +127,10 @@ public Q_SLOTS:
     // with the kwallet PAM module
     int pamOpen(const QString &wallet, const QByteArray &passwordHash);
 
+    // After the login password didn't open the wallet: ask once for the wallet's own
+    // password and switch the wallet to the login password.
+    void offerLoginPasswordSwitch();
+
 Q_SIGNALS:
     void walletCreated(const QString &wallet);
     void walletDeleted(const QString &wallet);
@@ -194,6 +198,8 @@ private:
     // The wallet opened by the login password; 0 when none is
     int _loginHandle = 0;
     bool _loginPasswordRefused = false;
+    // The login password's hash, kept only until offerLoginPasswordSwitch() has run
+    QByteArray _refusedLoginHash;
 };
 
 #endif

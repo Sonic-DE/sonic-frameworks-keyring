@@ -589,7 +589,7 @@ static OSStatus writeEntryImplementation(const QString &walletName, const QStrin
         sonicWarning() << "Could not store password in keychain: " << qPrintable(errMsg);
         return err;
     }
-    // qDebug() << "Successfully written out key:" << key;
+    // sonicDebug() << "Successfully written out key:" << key;
     return err;
 }
 

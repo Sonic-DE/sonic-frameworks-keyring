@@ -81,6 +81,7 @@ ecm_add_test(
         Qt6::Network
         Qt6::Test
         Sonic::Ipc
+        Sonic::Logging
 )
 target_compile_definitions(loginpasswordtest PRIVATE
     DBUS_RUN_SESSION="${DBUS_RUN_SESSION}"

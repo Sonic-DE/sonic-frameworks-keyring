@@ -15,11 +15,14 @@
 #include <QTest>
 
 #include <Sonic/Ipc/Client>
+#include <Sonic/Logging/Log>
 
 #include <csignal>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+
+SONIC_LOGGING_COMPONENT("org.sonicde.frameworks.keyring.loginpasswordtest")
 
 namespace Protocol = Sonic::KeyringIpc;
 
@@ -178,7 +181,7 @@ quint32 LoginPasswordTest::changeLoginPassword(const QByteArray& password)
         &error,
         Protocol::MaxPayload);
     if (!reply) {
-        qWarning() << "No reply from ksecretd:" << error;
+        sonicWarning() << "No reply from ksecretd:" << error;
         return 0;
     }
     return reply->type;

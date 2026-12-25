@@ -12,6 +12,10 @@
 
 #include <kwallet.h>
 
+#include <Sonic/Logging/Log>
+
+SONIC_LOGGING_COMPONENT("org.sonicde.frameworks.keyring.kwallettest")
+
 using namespace KWallet;
 
 void KWalletTest::init()
@@ -32,7 +36,7 @@ void KWalletTest::testWallet()
     // open
     Wallet *wallet = Wallet::openWallet(testWallet, 0, Wallet::Synchronous);
     if (wallet == nullptr) {
-        qDebug() << "Couldn't open the wallet. Maybe the wallet daemon is not running?";
+        sonicDebug() << "Couldn't open the wallet. Maybe the wallet daemon is not running?";
     }
     QVERIFY2(wallet != nullptr, "openWallet failed!");
     QVERIFY2(Wallet::isOpen(testWallet), "opwnWallet succeeded but the wallet !isOpen");
